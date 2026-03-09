@@ -1,0 +1,692 @@
+openapi: 3.0.3
+info:
+  title: Tasklist API
+  description: |
+    API RESTful para gerenciamento de listas de tarefas (tasklists).
+    Permite criar e organizar múltiplas listas, gerenciar tarefas dentro delas,
+    com suporte a prioridades, tags, status e paginação.
+  version: 1.0.0
+  contact:
+    name: Suporte da API
+    email: suporte@tasklist.io
+
+servers:
+  - url: https://api.tasklist.io/v1
+    description: Produção
+  - url: https://sandbox.tasklist.io/v1
+    description: Sandbox
+
+tags:
+  - name: Tasklists
+    description: Gerenciamento de listas de tarefas
+  - name: Tasks
+    description: Gerenciamento de tarefas dentro de uma lista
+  - name: Tags
+    description: Etiquetas para categorizar tarefas
+
+paths:
+
+  # ─── TASKLISTS ────────────────────────────────────────────────────────────
+
+  /tasklists:
+    get:
+      tags: [Tasklists]
+      summary: Listar todas as tasklists
+      operationId: listTasklists
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: sort
+          in: query
+          description: Campo de ordenação
+          schema:
+            type: string
+            enum: [created_at, updated_at, name]
+            default: created_at
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Lista de tasklists retornada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TasklistPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [Tasklists]
+      summary: Criar uma nova tasklist
+      operationId: createTasklist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TasklistInput'
+            example:
+              name: "Projetos Pessoais"
+              description: "Minhas metas e projetos pessoais"
+              color: "#6366f1"
+      responses:
+        '201':
+          description: Tasklist criada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tasklist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /tasklists/{tasklistId}:
+    parameters:
+      - $ref: '#/components/parameters/TasklistId'
+
+    get:
+      tags: [Tasklists]
+      summary: Buscar uma tasklist por ID
+      operationId: getTasklist
+      responses:
+        '200':
+          description: Tasklist encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tasklist'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Tasklists]
+      summary: Atualizar uma tasklist
+      operationId: updateTasklist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TasklistInput'
+      responses:
+        '200':
+          description: Tasklist atualizada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tasklist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [Tasklists]
+      summary: Excluir uma tasklist
+      operationId: deleteTasklist
+      responses:
+        '204':
+          description: Tasklist excluída com sucesso
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ─── TASKS ────────────────────────────────────────────────────────────────
+
+  /tasklists/{tasklistId}/tasks:
+    parameters:
+      - $ref: '#/components/parameters/TasklistId'
+
+    get:
+      tags: [Tasks]
+      summary: Listar tarefas de uma tasklist
+      operationId: listTasks
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: status
+          in: query
+          description: Filtrar por status
+          schema:
+            $ref: '#/components/schemas/TaskStatus'
+        - name: priority
+          in: query
+          description: Filtrar por prioridade
+          schema:
+            $ref: '#/components/schemas/TaskPriority'
+        - name: tag
+          in: query
+          description: Filtrar por tag (slug)
+          schema:
+            type: string
+        - name: due_before
+          in: query
+          description: Tarefas com vencimento antes desta data (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: due_after
+          in: query
+          description: Tarefas com vencimento após esta data (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: search
+          in: query
+          description: Busca por título ou descrição
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista de tarefas retornada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      tags: [Tasks]
+      summary: Criar uma nova tarefa
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskInput'
+            example:
+              title: "Revisar documentação"
+              description: "Revisar e atualizar o README do projeto"
+              priority: high
+              due_date: "2025-12-31T23:59:59Z"
+              tags: ["docs", "review"]
+      responses:
+        '201':
+          description: Tarefa criada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tasklists/{tasklistId}/tasks/{taskId}:
+    parameters:
+      - $ref: '#/components/parameters/TasklistId'
+      - $ref: '#/components/parameters/TaskId'
+
+    get:
+      tags: [Tasks]
+      summary: Buscar uma tarefa por ID
+      operationId: getTask
+      responses:
+        '200':
+          description: Tarefa encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Tasks]
+      summary: Atualizar uma tarefa
+      operationId: updateTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskInput'
+      responses:
+        '200':
+          description: Tarefa atualizada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [Tasks]
+      summary: Atualização parcial de uma tarefa
+      operationId: patchTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskPatch'
+            examples:
+              complete:
+                summary: Marcar como concluída
+                value:
+                  status: completed
+              change_priority:
+                summary: Alterar prioridade
+                value:
+                  priority: urgent
+      responses:
+        '200':
+          description: Tarefa atualizada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [Tasks]
+      summary: Excluir uma tarefa
+      operationId: deleteTask
+      responses:
+        '204':
+          description: Tarefa excluída com sucesso
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tasklists/{tasklistId}/tasks/{taskId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/TasklistId'
+      - $ref: '#/components/parameters/TaskId'
+
+    post:
+      tags: [Tasks]
+      summary: Marcar tarefa como concluída
+      operationId: completeTask
+      responses:
+        '200':
+          description: Tarefa marcada como concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /tasklists/{tasklistId}/tasks/{taskId}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/TasklistId'
+      - $ref: '#/components/parameters/TaskId'
+
+    post:
+      tags: [Tasks]
+      summary: Reabrir uma tarefa concluída
+      operationId: reopenTask
+      responses:
+        '200':
+          description: Tarefa reaberta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ─── TAGS ─────────────────────────────────────────────────────────────────
+
+  /tags:
+    get:
+      tags: [Tags]
+      summary: Listar todas as tags disponíveis
+      operationId: listTags
+      responses:
+        '200':
+          description: Lista de tags
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+# ─── COMPONENTS ─────────────────────────────────────────────────────────────
+
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    TasklistId:
+      name: tasklistId
+      in: path
+      required: true
+      description: ID único da tasklist
+      schema:
+        type: string
+        format: uuid
+
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      description: ID único da tarefa
+      schema:
+        type: string
+        format: uuid
+
+    PageParam:
+      name: page
+      in: query
+      description: Número da página (começa em 1)
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+    LimitParam:
+      name: limit
+      in: query
+      description: Quantidade de itens por página
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  schemas:
+
+    # ── Enums ─────────────────────────────────────────────────────────────
+
+    TaskStatus:
+      type: string
+      enum: [pending, in_progress, completed, cancelled]
+      description: |
+        - `pending`: Pendente (padrão)
+        - `in_progress`: Em andamento
+        - `completed`: Concluída
+        - `cancelled`: Cancelada
+
+    TaskPriority:
+      type: string
+      enum: [low, medium, high, urgent]
+      description: |
+        - `low`: Baixa
+        - `medium`: Média (padrão)
+        - `high`: Alta
+        - `urgent`: Urgente
+
+    # ── Tag ───────────────────────────────────────────────────────────────
+
+    Tag:
+      type: object
+      properties:
+        slug:
+          type: string
+          example: "review"
+        name:
+          type: string
+          example: "Revisão"
+        color:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+          example: "#f59e0b"
+
+    # ── Tasklist ──────────────────────────────────────────────────────────
+
+    TasklistInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: "Trabalho"
+        description:
+          type: string
+          maxLength: 500
+          example: "Tarefas relacionadas ao trabalho"
+        color:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+          example: "#3b82f6"
+
+    Tasklist:
+      allOf:
+        - $ref: '#/components/schemas/TasklistInput'
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "d290f1ee-6c54-4b01-90e6-d701748f0851"
+            task_count:
+              type: integer
+              description: Total de tarefas na lista
+              example: 12
+            completed_count:
+              type: integer
+              description: Total de tarefas concluídas
+              example: 5
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+
+    TasklistPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tasklist'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    # ── Task ──────────────────────────────────────────────────────────────
+
+    TaskInput:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: "Finalizar relatório mensal"
+        description:
+          type: string
+          maxLength: 2000
+          example: "Consolidar dados e enviar para o gestor"
+        priority:
+          $ref: '#/components/schemas/TaskPriority'
+        due_date:
+          type: string
+          format: date-time
+          example: "2025-12-31T18:00:00Z"
+        tags:
+          type: array
+          items:
+            type: string
+          example: ["work", "report"]
+
+    TaskPatch:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        priority:
+          $ref: '#/components/schemas/TaskPriority'
+        due_date:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+
+    Task:
+      allOf:
+        - $ref: '#/components/schemas/TaskInput'
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+            tasklist_id:
+              type: string
+              format: uuid
+            status:
+              $ref: '#/components/schemas/TaskStatus'
+            completed_at:
+              type: string
+              format: date-time
+              nullable: true
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+
+    TaskPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    # ── Paginação ──────────────────────────────────────────────────────────
+
+    Pagination:
+      type: object
+      properties:
+        total:
+          type: integer
+          example: 87
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        total_pages:
+          type: integer
+          example: 5
+
+    # ── Erros ─────────────────────────────────────────────────────────────
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          example: "VALIDATION_ERROR"
+        message:
+          type: string
+          example: "O campo 'title' é obrigatório"
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+  responses:
+    BadRequest:
+      description: Dados inválidos na requisição
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "VALIDATION_ERROR"
+            message: "Dados inválidos"
+            details:
+              - field: "title"
+                message: "O campo title é obrigatório"
+
+    Unauthorized:
+      description: Token de autenticação ausente ou inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "UNAUTHORIZED"
+            message: "Token inválido ou expirado"
+
+    NotFound:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "NOT_FOUND"
+            message: "Recurso não encontrado"
+
+    Conflict:
+      description: Conflito com o estado atual do recurso
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "CONFLICT"
+            message: "A tarefa já está concluída"
+
+security:
+  - BearerAuth: []
